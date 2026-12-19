@@ -1,5 +1,7 @@
 set -e
 mkdir -p release
+g++ -std=c++17 -I. test_keys.cpp -o test-keys
+./test-keys
 g++ -std=c++17 -I. test_model.cpp -o test-model
 ./test-model
 g++ -std=c++17 test_volume.cpp -o test-volume

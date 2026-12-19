@@ -601,6 +601,7 @@ void reload() {
 #include "engine.hpp"
 #include "cards.hpp"
 #include "removal.hpp"
+#include "shortcut_editor.hpp"
 #include "pages.hpp"
 UINT shellEvent = 0;
 INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -655,8 +656,7 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   }
   if (msg == WM_DRAWITEM && wp >= 151 && wp <= 154) {
     auto d = (DRAWITEMSTRUCT *)lp;
-    ui::draw(d->hDC, d->rcItem, d->hwndItem,
-             wp == 150 + pages::page,
+    ui::draw(d->hDC, d->rcItem, d->hwndItem, wp == 150 + pages::page,
              d->itemState & ODS_FOCUS);
     return TRUE;
   }
@@ -696,9 +696,9 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     } else if (msg == WM_COMMAND && HIWORD(wp) == BN_CLICKED) {
       int id = LOWORD(wp);
       pages::command(id);
-    } else if (msg == WM_COMMAND && LOWORD(wp) == 200 &&
-               HIWORD(wp) == LBN_SELCHANGE)
-      pages::nameBox();
+    } else if (msg == WM_COMMAND && LOWORD(wp) == 430 &&
+               HIWORD(wp) == CBN_SELCHANGE)
+      pages::modeHint();
     else if (msg == WM_APP + 90) {
       if (lp == WM_LBUTTONUP)
         pages::raise(1);
@@ -847,7 +847,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
       if (!common::jobs.empty())
         common::resume();
     }
-    INITCOMMONCONTROLSEX cc = {sizeof(cc), ICC_LISTVIEW_CLASSES};
+    INITCOMMONCONTROLSEX cc = {sizeof(cc),
+                               ICC_LISTVIEW_CLASSES | ICC_HOTKEY_CLASS};
     InitCommonControlsEx(&cc);
     require(CreateDialog(instance, MAKEINTRESOURCE(102), nullptr, dialog) !=
             nullptr);
@@ -857,7 +858,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     require(!active.empty());
     pages::notify();
     pages::registerKeys();
-    RegisterHotKey(dlg, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'I');
     SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, nullptr, events,
                     0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     pages::raise(open ? 4 : 1);

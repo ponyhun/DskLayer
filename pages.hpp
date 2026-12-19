@@ -15,7 +15,19 @@ void add(int id, LPCWSTR type, LPCWSTR label, DWORD style) {
 void setup() {
   add(200, L"LISTBOX", L"",
       WS_BORDER | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT);
-  add(201, L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL);
+  add(430, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL);
+  for (auto label : {L"仅切换桌面内容", L"按窗口分配", L"按应用规则分配"})
+    SendMessage(ctrl(430), CB_ADDSTRING, 0, (LPARAM)label);
+  add(431, L"BUTTON", L"应用模式", BS_PUSHBUTTON);
+  add(432, L"STATIC", L"窗口模式", SS_CENTERIMAGE);
+  for (int i = 0; i < 13; ++i)
+    add(400 + i, L"BUTTON", L"", BS_PUSHBUTTON);
+  for (int i = 9; i < 13; ++i)
+    add(440 + i, L"STATIC", keyAction(i).c_str(), SS_CENTERIMAGE);
+  add(420, L"BUTTON", L"恢复默认快捷键", BS_PUSHBUTTON);
+  add(421, L"STATIC", L"常规设置", SS_CENTERIMAGE);
+  add(422, L"STATIC", L"快捷键设置", SS_CENTERIMAGE);
+  add(423, L"STATIC", L"按顺序切换桌面", SS_CENTERIMAGE);
   add(202, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL);
   add(203, L"STATIC", L"", SS_LEFT);
   for (int id = 300; id < 314; id++)
@@ -30,7 +42,7 @@ void setup() {
   for (auto s : {L"切换", L"新建桌面", L"保存名称", L"上移", L"下移",
                  L"设为默认", L"打开目录", L"选择壁纸", L"移除桌面",
                  L"刷新窗口", L"分配窗口", L"保存应用规则", L"清除应用规则",
-                 L"记忆上次桌面", L"登录时启动 DskLayer", L"启用切换快捷键",
+                 L"记忆上次桌面", L"登录时启动 DskLayer", L"启用全局快捷键",
                  L"保存设置", L"恢复并退出", L"退出软件"}) {
     add(i, L"BUTTON", s,
         i >= 223 && i <= 225 ? BS_AUTOCHECKBOX : BS_PUSHBUTTON);
@@ -77,39 +89,53 @@ void layout() {
     }
     return;
   }
-  put(203, 0, 67, a, 57);
   if (page == 2) {
-    put(200, 0, 128, a, h - 280);
-    put(202, 0, h - 140, a / 2, 240);
-    {
-      put(219, a / 2 + 12, h - 140, a / 2 - 12);
-      for (int i = 0; i < 3; i++)
-        put(220 + i, i * a / 3, h - 86, a / 3 - 8);
-    }
+    put(432, 0, 68, 84, 34);
+    put(430, 90, 70, a - 224, 180);
+    put(431, a - 124, 68, 124, 34);
+    put(203, 0, 112, a, 46);
+    put(200, 0, 164, a, h - 300);
+    put(202, 0, h - 119, a / 2, 220);
+    put(219, a / 2 + 12, h - 122, a / 2 - 12);
+    for (int i = 0; i < 3; i++)
+      put(220 + i, i * a / 3, h - 72, a / 3 - 8);
   } else {
-    put(202, 0, 130, a, 180);
+    int gap = min(12, (h - 526) / 9);
+    put(421, 0, 60, 140, 24);
+    put(223, 0, 86, a / 2, 29);
+    put(224, a / 2, 86, a / 2, 29);
+    put(422, 0, 123 + gap, 114, 30);
+    put(225, 120, 123 + gap, a - 310, 30);
+    put(420, a - 180, 122 + gap, 180, 32);
+    int actions[] = {10, 11, 9, 12};
+    for (int i = 0; i < 4; ++i) {
+      int y = 163 + gap + i * (34 + gap);
+      put(440 + actions[i], 0, y, 138, 30);
+      put(400 + actions[i], 144, y, a - 144, 30);
+    }
+    int pos = 300 + 5 * gap;
+    put(423, 0, pos, a, 24);
+    for (int i = 0; i < 9; ++i)
+      put(400 + i, (i % 3) * a / 3, pos + 27 + (i / 3) * (33 + gap), a / 3 - 6,
+          30);
+    put(203, 0, pos + 129 + 2 * gap, a, 30);
     for (int i = 0; i < 3; i++)
-      put(223 + i, 0, 185 + i * 44, a);
-    put(201, 0, 325, a);
-    for (int i = 0; i < 3; i++)
-      put(226 + i, i * a / 3, h - 70, a / 3 - 8);
+      put(226 + i, i * a / 3, h - 55, a / 3 - 8);
   }
 }
-void registerKeys() {
-  for (int i = 0; i < 12; i++)
-    UnregisterHotKey(dlg, 20 + i);
-  if (!cfg.value("betaKeys", true))
-    return;
-  W keys = wide(cfg.value("betaMap", "123456789N"));
-  int failures = 0;
-  for (int i = 0; i < 12; i++) {
-    UINT k = i == 10 ? VK_LEFT : i == 11 ? VK_RIGHT : keys.at(i);
-    if (k != '-' &&
-        !RegisterHotKey(dlg, 20 + i, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, k))
-      failures++;
-  }
-  if (failures)
-    warning(L"部分 Ctrl + Alt 快捷键已被占用。");
+void modeHint() {
+  int mode = SendMessage(ctrl(430), CB_GETCURSEL, 0, 0);
+  SetWindowText(ctrl(203), mode == 0 ? L"切换桌面时保留已打开的窗口。选择其他模"
+                                       L"式并点击「应用模式」即可启用窗口分配。"
+                           : mode == 1
+                               ? L"选择窗口和目标桌面，再点「分配窗口」。离开时"
+                                 L"最小化，返回时恢复。分配仅在本次运行生效。"
+                               : L"按程序路径保存规则，同一程序的窗口共用目标桌"
+                                 L"面。未设置规则的窗口按单窗口分配。");
+  int saved = cfg.value("betaMode", 0);
+  EnableWindow(ctrl(431), mode != saved);
+  for (int i = 220; i <= 222; i++)
+    EnableWindow(ctrl(i), mode == saved && (i == 220 ? mode != 0 : mode == 2));
 }
 void notify() {
   tray.hWnd = dlg;
@@ -132,11 +158,6 @@ int indexOf(string key) {
 }
 string keyAt(int idx) { return cfg.at("order").at(idx); }
 int sel() { return SendDlgItemMessage(dlg, 200, LB_GETCURSEL, 0, 0); }
-void nameBox() {
-  if (page == 1 && sel() >= 0)
-    SetWindowText(ctrl(201),
-                  wide(cfg.at("items").at(keyAt(sel())).at("name")).c_str());
-}
 void show(int p, int selected = -1) {
   page = p;
   for (int nav = 151; nav <= 154; ++nav)
@@ -163,9 +184,8 @@ void show(int p, int selected = -1) {
   if (p == 1) {
     prepareCards((selected < 0 ? indexOf(active) : selected) / 4 * 4);
   } else if (p == 2) {
-    SetWindowText(ctrl(203), L"选中窗口和目标桌面。模式 B 按窗口分配，模式 C "
-                             L"优先应用程序路径规则。\n离开目标桌面时最小化窗口"
-                             L"，返回时恢复。可在软件设置中切换模式。");
+    SendMessage(ctrl(430), CB_SETCURSEL, cfg.value("betaMode", 0), 0);
+    modeHint();
     windows::scan();
     picks = windows::shown;
     for (auto h : picks) {
@@ -181,14 +201,7 @@ void show(int p, int selected = -1) {
       combo(wide(cfg.at("items").at(k.get<string>()).at("name")));
     SendMessage(ctrl(202), CB_SETCURSEL, indexOf(active), 0);
   } else if (p == 3) {
-    SetWindowText(
-        ctrl(203),
-        L"快捷键为 Ctrl + Alt 加下方十个按键，前九个切换桌面，末位新建。用 - "
-        L"禁用单键。\n左右方向键循环切换，Ctrl + Alt + I 打开图标管理。");
-    combo(L"A   仅切换桌面内容");
-    combo(L"B   按窗口分配");
-    combo(L"C   按应用规则分配");
-    SendMessage(ctrl(202), CB_SETCURSEL, cfg.value("betaMode", 0), 0);
+    SetWindowText(ctrl(203), L"点击快捷键即可修改或禁用，保存后生效。");
     CheckDlgButton(dlg, 223, cfg.value("betaRemember", true));
     wchar_t startup[4096] = {};
     DWORD bytes = sizeof(startup);
@@ -198,10 +211,11 @@ void show(int p, int selected = -1) {
                                 RRF_RT_REG_SZ, nullptr, startup, &bytes) &&
                        !_wcsicmp(startup, expected.c_str()));
     CheckDlgButton(dlg, 225, cfg.value("betaKeys", true));
-    SetWindowText(ctrl(201), wide(cfg.value("betaMap", "123456789N")).c_str());
+    draft = shortcuts::load(cfg);
+    displayKeys();
   }
   layout();
-  SetFocus(ctrl(p == 4 ? 140 : p == 3 ? 202 : p == 1 ? 300 : 200));
+  SetFocus(ctrl(p == 4 ? 140 : p == 3 ? 223 : p == 1 ? 300 : 200));
   InvalidateRect(dlg, nullptr, TRUE);
   if (p == 4 && (displayed != active || !unsavedChecks()))
     populate();
@@ -428,29 +442,66 @@ void command(int id) {
     show(2);
     return;
   }
+  if (id == 431 && page == 2) {
+    int mode = SendMessage(ctrl(430), CB_GETCURSEL, 0, 0);
+    require(mode >= 0 && mode <= 2);
+    n["betaMode"] = mode;
+    engine::commit(n);
+    windows::apply();
+    show(2);
+    return;
+  }
+  if (id == 225) {
+    displayKeys();
+    return;
+  }
+  if (id == 420) {
+    draft = shortcuts::load(J::object());
+    displayKeys();
+    SetWindowText(ctrl(203), L"已填入默认快捷键，点击保存设置后生效。");
+    return;
+  }
+  if (id >= 400 && id <= 412 && page == 3) {
+    captureKey(id - 400);
+    return;
+  }
   if (id == 226) {
-    W keys = windows::caption(ctrl(201));
-    CharUpperBuff(keys.data(), keys.size());
-    if (keys.size() != 10 ||
-        keys.find_first_not_of(L"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-") !=
-            W::npos) {
-      warning(L"请输入十个字母、数字或 -。");
-      return;
-    }
-    n["betaMap"] = utf(keys);
-    n["betaMode"] = int(SendMessage(ctrl(202), CB_GETCURSEL, 0, 0));
+    n["shortcuts"] = draft;
     n["betaRemember"] = bool(IsDlgButtonChecked(dlg, 223));
     n["betaStartup"] = bool(IsDlgButtonChecked(dlg, 224));
     n["betaKeys"] = bool(IsDlgButtonChecked(dlg, 225));
-    W entry = L"\"" + exe.wstring() + L"\"";
-    if (n["betaStartup"] == true)
-      require(!RegSetKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer",
-                              REG_SZ, entry.c_str(), (entry.size() + 1) * 2));
-    else
-      RegDeleteKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer");
-    engine::commit(n);
-    registerKeys();
-    windows::apply();
+    if (n.at("betaKeys") == true) {
+      for (int k = 0; k < 13; ++k) {
+        int other = shortcuts::duplicate(draft, k);
+        if (other >= 0) {
+          warning(keyAction(k) + L" 与 " + keyAction(other) +
+                  L" 的按键重复，请修改后再保存。");
+          return;
+        }
+      }
+    }
+    auto unavailable = installKeys(n);
+    if (!unavailable.empty()) {
+      installKeys(cfg);
+      warning(L"以下组合键被占用或不可用，未保存更改。" + unavailable);
+      return;
+    }
+    try {
+      W entry = L"\"" + exe.wstring() + L"\"";
+      if (n["betaStartup"] == true)
+        require(!RegSetKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer",
+                                REG_SZ, entry.c_str(), (entry.size() + 1) * 2));
+      else {
+        auto status =
+            RegDeleteKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer");
+        require(status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND ||
+                status == ERROR_PATH_NOT_FOUND);
+      }
+      engine::commit(n);
+    } catch (...) {
+      installKeys(cfg);
+      throw;
+    }
     SetWindowText(ctrl(203), L"已保存设置。");
     return;
   }
