@@ -1,0 +1,19 @@
+name: Windows x64 Beta
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates g++ g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 nsis zip
+      - uses: actions/checkout@v4
+      - run: bash build.sh && bash package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DskLayer-Beta-x64
+          path: |
+            DskLayer-Setup-x64.exe
+            DskLayer-Portable-x64.zip
+            SHA256SUMS

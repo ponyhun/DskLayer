@@ -1,0 +1,6 @@
+release/
+*.exe
+*.zip
+*.o
+test-*
+SHA256SUMS
