@@ -5,3 +5,9 @@
 - Check static wallpaper and minimized windows in modes A/B/C. Check hotkey conflicts, login startup and exit.
 - 在隔离账户测试跨盘、公共快捷方式授权取消及恢复、异常退出后 /recover、旧数据迁移和卸载。核对备份、原始路径和全部文件内容。
 - Test unavailable target directories and externally changed desktop paths. Unknown paths must never be overwritten.
+
+Beta 4 Windows 手动验证（仅用测试账户和可丢弃的文件）
+- 轮流切换四页，确认只有当前页蓝色。切换默认标记，检查移除菜单随之更新。
+- 在测试预设中隐藏文件，再移入回收站，切回默认桌面并重启。确认可切换和预览移除。
+- 用不同内容的同名文件、跨盘目录和无关回收站项目验证取消、恢复和二次确认删除。核对文件名、隐藏属性及内容。不能读取原位置的项目必须保留。
+- 模拟文件被占用或传输取消。确认配置保留并核对已完成的部分。

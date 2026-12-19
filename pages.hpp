@@ -18,12 +18,20 @@ void setup() {
   add(201, L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL);
   add(202, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL);
   add(203, L"STATIC", L"", SS_LEFT);
+  for (int id = 300; id < 314; id++)
+    add(id, L"BUTTON",
+        id == 312     ? L"上一页"
+        : id == 313   ? L"下一页"
+        : id % 3 == 2 ? L"•••"
+                      : L"",
+        BS_OWNERDRAW);
+  add(314, L"STATIC", L"", SS_CENTER | SS_CENTERIMAGE);
   int i = 210;
-  for (auto s :
-       {L"切换", L"新建桌面", L"保存名称", L"上移", L"下移", L"设为默认",
-        L"打开目录", L"选择壁纸", L"移除桌面", L"刷新窗口", L"分配窗口",
-        L"保存应用规则", L"清除应用规则", L"记忆上次桌面", L"登录时启动 DskLayer",
-        L"启用切换快捷键", L"保存设置", L"恢复并退出", L"退出软件"}) {
+  for (auto s : {L"切换", L"新建桌面", L"保存名称", L"上移", L"下移",
+                 L"设为默认", L"打开目录", L"选择壁纸", L"移除桌面",
+                 L"刷新窗口", L"分配窗口", L"保存应用规则", L"清除应用规则",
+                 L"记忆上次桌面", L"登录时启动 DskLayer", L"启用切换快捷键",
+                 L"保存设置", L"恢复并退出", L"退出软件"}) {
     add(i, L"BUTTON", s,
         i >= 223 && i <= 225 ? BS_AUTOCHECKBOX : BS_PUSHBUTTON);
     ++i;
@@ -43,17 +51,37 @@ void layout() {
   };
   if (page == 4)
     return;
+  if (page == 1) {
+    int count = cfg.at("order").size();
+    int width = (a - 16) / 2, height = (h - 102) / 2;
+    for (int j = 0; j < 4; j++) {
+      int id = 300 + j * 3, x = (j % 2) * (width + 16),
+          y = 76 + (j / 2) * (height + 10);
+      for (int k = 0; k < 3; k++)
+        if (startCard + j > count || (startCard + j == count && k))
+          ShowWindow(ctrl(id + k), SW_HIDE);
+      if (startCard + j > count)
+        continue;
+      if (startCard + j == count)
+        put(id, x, y, width, height - 10);
+      else {
+        put(id, x, y, width, height - 46);
+        put(id + 1, x, y + height - 46, width - 58, 36);
+        put(id + 2, x + width - 50, y + height - 46, 50, 36);
+      }
+    }
+    if (count >= 4) {
+      put(312, a - 232, 18, 80, 32);
+      put(314, a - 150, 18, 68, 32);
+      put(313, a - 80, 18, 80, 32);
+    }
+    return;
+  }
   put(203, 0, 67, a, 57);
-  if (page == 1 || page == 2) {
+  if (page == 2) {
     put(200, 0, 128, a, h - 280);
-    put(page == 1 ? 201 : 202, 0, h - 140, a / 2, page == 1 ? 36 : 240);
-    if (page == 1) {
-      put(211, a / 2 + 10, h - 140, a / 4 - 10);
-      put(212, 3 * a / 4 + 8, h - 140, a / 4 - 8);
-      for (int i = 0; i < 7; i++)
-        put(i ? 212 + i : 210, (i % 4) * a / 4, h - 94 + 44 * (i / 4),
-            a / 4 - 7);
-    } else {
+    put(202, 0, h - 140, a / 2, 240);
+    {
       put(219, a / 2 + 12, h - 140, a / 2 - 12);
       for (int i = 0; i < 3; i++)
         put(220 + i, i * a / 3, h - 86, a / 3 - 8);
@@ -111,6 +139,8 @@ void nameBox() {
 }
 void show(int p, int selected = -1) {
   page = p;
+  for (int nav = 151; nav <= 154; ++nav)
+    RedrawWindow(ctrl(nav), nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
   for (HWND w = GetWindow(dlg, GW_CHILD); w; w = GetWindow(w, GW_HWNDNEXT)) {
     int id = GetDlgCtrlID(w);
     if (id >= 150 && id <= 157)
@@ -131,24 +161,7 @@ void show(int p, int selected = -1) {
     SendMessage(ctrl(200), LB_ADDSTRING, 0, (LPARAM)text.c_str());
   };
   if (p == 1) {
-    SetWindowText(ctrl(203),
-                  L"选中桌面后点击切换。编辑下方名称后，可新建桌面或保存名称。"
-                  L"\n移除仅取消关联，文件仍保留在原目录。");
-    string def = cfg.value(
-        "betaDefault", cfg.value("default", cfg.at("original").get<string>()));
-    int n = 0;
-    for (auto &k : cfg.at("order")) {
-      W t = L"  " + to_wstring(++n) + L"     " +
-            wide(cfg.at("items").at(k.get<string>()).at("name"));
-      if (k == active)
-        t += L"     · 正在使用";
-      if (k == def)
-        t += L"     · 默认";
-      line(t);
-    }
-    SendMessage(ctrl(200), LB_SETCURSEL,
-                selected < 0 ? indexOf(active) : selected, 0);
-    nameBox();
+    prepareCards((selected < 0 ? indexOf(active) : selected) / 4 * 4);
   } else if (p == 2) {
     SetWindowText(ctrl(203), L"选中窗口和目标桌面。模式 B 按窗口分配，模式 C "
                              L"优先应用程序路径规则。\n离开目标桌面时最小化窗口"
@@ -181,14 +194,14 @@ void show(int p, int selected = -1) {
     DWORD bytes = sizeof(startup);
     W expected = L"\"" + exe.wstring() + L"\"";
     CheckDlgButton(dlg, 224,
-        !RegGetValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer",
-                     RRF_RT_REG_SZ, nullptr, startup, &bytes) &&
-        !_wcsicmp(startup, expected.c_str()));
+                   !RegGetValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer",
+                                RRF_RT_REG_SZ, nullptr, startup, &bytes) &&
+                       !_wcsicmp(startup, expected.c_str()));
     CheckDlgButton(dlg, 225, cfg.value("betaKeys", true));
     SetWindowText(ctrl(201), wide(cfg.value("betaMap", "123456789N")).c_str());
   }
   layout();
-  SetFocus(ctrl(p == 4 ? 140 : p == 3 ? 202 : 200));
+  SetFocus(ctrl(p == 4 ? 140 : p == 3 ? 202 : p == 1 ? 300 : 200));
   InvalidateRect(dlg, nullptr, TRUE);
   if (p == 4 && (displayed != active || !unsavedChecks()))
     populate();
@@ -232,17 +245,67 @@ void command(int id) {
     return;
   }
   int i = sel();
+  if (id >= 300 && id <= 313) {
+    if (page != 1)
+      return;
+    if (id >= 312) {
+      int next = startCard + (id == 312 ? -4 : 4);
+      if (next >= 0 && next <= int(cfg.at("order").size()))
+        show(1, next);
+      return;
+    }
+    i = startCard + (id - 300) / 3;
+    int count = cfg.at("order").size();
+    if (i == count)
+      id = 211;
+    else if (i > count)
+      return;
+    else if (id % 3 != 2)
+      id = 210;
+    else {
+      HMENU menu = CreatePopupMenu();
+      auto item = [&](int cmd, LPCWSTR title, bool on = true) {
+        AppendMenu(menu, MF_STRING | (on ? 0 : MF_GRAYED), cmd, title);
+      };
+      item(212, L"重命名");
+      item(216, L"打开目录");
+      item(217, L"选择壁纸…");
+      item(215, L"设为默认");
+      AppendMenu(menu, MF_SEPARATOR, 0, nullptr);
+      item(213, L"上移", i > 0);
+      item(214, L"下移", i + 1 < count);
+      AppendMenu(menu, MF_SEPARATOR, 0, nullptr);
+      item(218, L"移除桌面", removal::allowed(cfg, keyAt(i)));
+      item(240, L"强制移除并迁移…", removal::allowed(cfg, keyAt(i)));
+      RECT r;
+      GetWindowRect(ctrl(id), &r);
+      id =
+          TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_RIGHTBUTTON,
+                         r.right, r.bottom, 0, dlg, nullptr);
+      DestroyMenu(menu);
+      if (!id)
+        return;
+    }
+  }
+  if (id == 240 && page == 1 && i >= 0) {
+    if (removal::run(keyAt(i)))
+      show(1);
+    return;
+  }
   auto n = cfg;
   if (id == 211) {
-    auto text = windows::caption(ctrl(201));
-    if (text.empty() ||
-        (i >= 0 && text == wide(cfg["items"][keyAt(i)]["name"])))
-      text = L"桌面 " + to_wstring(cfg["order"].size() + 1);
+    W text = L"";
+    if (!editName(text))
+      return;
     engine::create(text);
     show(1, cfg["order"].size() - 1);
     return;
   }
   if (id >= 210 && id <= 218) {
+    if (i < 0) {
+      warning(L"请先在列表中选择桌面。");
+      return;
+    }
     string k = keyAt(i);
     auto &d = n["items"][k];
     if (id == 210) {
@@ -250,8 +313,8 @@ void command(int id) {
       return;
     }
     if (id == 212) {
-      W t = windows::caption(ctrl(201));
-      if (t.empty())
+      W t = wide(d.at("name"));
+      if (!editName(t))
         return;
       d["name"] = utf(t);
     }
@@ -285,16 +348,50 @@ void command(int id) {
       d["betaWallpaper"] = wall;
     }
     if (id == 218) {
-      if (k == active || k == cfg.at("original") || !common::jobs.empty()) {
-        warning(
-            L"当前桌面和原桌面受保护。移除其他桌面前须先恢复公共快捷方式。");
+      if (k == removal::target(cfg)) {
+        warning(L"请先将其他桌面设为默认。");
         return;
       }
-      if (MessageBox(dlg, L"确认移除桌面关联？保留磁盘文件。", L"移除桌面",
+      if (k == cfg.at("original")) {
+        warning(L"原始桌面用于退出时恢复，不能移除。");
+        return;
+      }
+      if (k == active) {
+        warning(
+            L"该桌面正在使用。请先切换到其他桌面，再选中此桌面并点击移除。");
+        return;
+      }
+      restoreAttributes(cfg, true, k);
+      if (db.contains(k) && db.at(k).contains("marked") &&
+          !db.at(k).at("marked").empty()) {
+        warning(L"此桌面仍有未恢复的隐藏属性。请检查文件是否已移动，恢复属性后"
+                L"再移除。");
+        return;
+      }
+      W prompt = L"确认从列表移除「" + wide(d.at("name")) +
+                 L"」？桌面文件与存放区会保留。\n\n" + wide(d.at("path"));
+      if (MessageBox(dlg, prompt.c_str(), L"DskLayer · 移除桌面",
                      MB_YESNO | MB_DEFBUTTON2) != IDYES)
         return;
-      n = removeDesk(cfg, k);
-      i = -1;
+      try {
+        if (!stable() || fs::exists(engine::journal) ||
+            readConfig(settings) != cfg) {
+          warning(L"桌面路径或配置已变化。请等待切换完成，退出并重新启动 "
+                  L"DskLayer 后再试。");
+          return;
+        }
+        // Keep the profile and public copy records for later restoration.
+        auto next = removeDesk(cfg, k);
+        fs::copy_file(settings, root / "before-remove.json",
+                      fs::copy_options::overwrite_existing);
+        engine::commit(next);
+      } catch (...) {
+        warning(L"无法备份或更新桌面配置，请检查数据目录的写入权限和可用空间。"
+                L"未删除桌面文件。");
+        return;
+      }
+      show(1);
+      return;
     }
     engine::commit(n);
     if (id == 217 && k == active)
@@ -347,12 +444,10 @@ void command(int id) {
     n["betaKeys"] = bool(IsDlgButtonChecked(dlg, 225));
     W entry = L"\"" + exe.wstring() + L"\"";
     if (n["betaStartup"] == true)
-      require(!RegSetKeyValue(HKEY_CURRENT_USER, runKey.c_str(),
-                              L"DskLayer", REG_SZ, entry.c_str(),
-                              (entry.size() + 1) * 2));
+      require(!RegSetKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer",
+                              REG_SZ, entry.c_str(), (entry.size() + 1) * 2));
     else
-      RegDeleteKeyValue(HKEY_CURRENT_USER, runKey.c_str(),
-                        L"DskLayer");
+      RegDeleteKeyValue(HKEY_CURRENT_USER, runKey.c_str(), L"DskLayer");
     engine::commit(n);
     registerKeys();
     windows::apply();
@@ -372,8 +467,7 @@ void hot(int id) {
   }
   if (id == 29) {
     raise(1);
-    SetWindowText(ctrl(201), L"");
-    SetFocus(ctrl(201));
+    command(211);
     return;
   }
   int n = cfg.at("order").size(), idx = id - 20;

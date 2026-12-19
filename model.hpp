@@ -1,3 +1,4 @@
+#include "removal_rules.hpp"
 #pragma once
 #include "layout.hpp"
 #include <set>
@@ -20,8 +21,7 @@ inline void validateModel(const J &c) {
 }
 inline J removeDesk(J c, std::string id) {
   validateModel(c);
-  if (id == c.at("original") || id == c.at("current") ||
-      !c.at("items").contains(id))
+  if (!removal::allowed(c, id))
     throw std::invalid_argument("protected desktop");
   c["items"].erase(id);
   auto &order = c["order"];
@@ -29,6 +29,15 @@ inline J removeDesk(J c, std::string id) {
   for (auto k : {"default", "last", "betaDefault", "betaLast"})
     if (c.contains(k) && c[k] == id)
       c[k] = c["original"];
+  if (c.contains("betaRules") && c.at("betaRules").is_object()) {
+    auto &rules = c["betaRules"];
+    for (auto it = rules.begin(); it != rules.end();) {
+      if (it.value() == id)
+        it = rules.erase(it);
+      else
+        ++it;
+    }
+  }
   validateModel(c);
   return c;
 }

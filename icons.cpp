@@ -599,6 +599,8 @@ void reload() {
   }
 }
 #include "engine.hpp"
+#include "cards.hpp"
+#include "removal.hpp"
 #include "pages.hpp"
 UINT shellEvent = 0;
 INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -647,10 +649,14 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     pages::layout();
     return TRUE;
   }
+  if (msg == WM_DRAWITEM && wp >= 300 && wp <= 313) {
+    pages::drawCard(*(DRAWITEMSTRUCT *)lp);
+    return TRUE;
+  }
   if (msg == WM_DRAWITEM && wp >= 151 && wp <= 154) {
     auto d = (DRAWITEMSTRUCT *)lp;
     ui::draw(d->hDC, d->rcItem, d->hwndItem,
-             wp == 150 + pages::page || d->itemState & ODS_SELECTED,
+             wp == 150 + pages::page,
              d->itemState & ODS_FOCUS);
     return TRUE;
   }
@@ -794,13 +800,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
          open = W(args) == L"/icons";
     openMsg = RegisterWindowMessage(L"DesktopManager.ShowIcons.v2");
     restart = RegisterWindowMessage(L"TaskbarCreated");
-    // Share the legacy mutex and data paths to prevent concurrent desktop changes.
+    // Share the legacy mutex and data paths to prevent concurrent desktop
+    // changes.
     HANDLE lock = CreateMutex(nullptr, TRUE, L"Local\\DesktopManager.Icons.v2");
     require(lock);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
       if (recover)
         return 2;
-      HWND h = FindWindow(L"#32770", L"DskLayer  |  禁止商用 · Non-Commercial Use Only");
+      HWND h = FindWindow(L"#32770",
+                          L"DskLayer  |  禁止商用 · Non-Commercial Use Only");
       if (h)
         PostMessage(h, openMsg, !open, 0);
       else

@@ -1,7 +1,9 @@
+#include "removal_rules.hpp"
 // Only alter the hidden bit on a user-approved private desktop child.
 // An open handle binds the update to a particular file; never follow reparse
 // points.
 struct FileRef {
+  DWORD openError = 0;
   HANDLE handle = INVALID_HANDLE_VALUE;
   BY_HANDLE_FILE_INFORMATION info{};
   FileRef(W path, bool rename = false) {
@@ -11,6 +13,8 @@ struct FileRef {
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
         OPEN_EXISTING,
         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+      openError = GetLastError();
     if (handle != INVALID_HANDLE_VALUE &&
         !GetFileInformationByHandle(handle, &info)) {
       CloseHandle(handle);
@@ -52,9 +56,11 @@ bool directChild(const string &key, const J &d) {
     return false;
   return !_wcsicmp(path.parent_path().c_str(), wide(d.at("path")).c_str());
 }
-bool restoreAttributes(const J &config, bool all) {
+bool restoreAttributes(const J &config, bool all, const string &only = {}) {
   bool changed = false, ok = true;
   for (auto &[id, p] : db.items()) {
+    if (!only.empty() && only != id)
+      continue;
     if (!p.contains("marked") || p["marked"].empty())
       continue;
     J marked = p.at("marked");
@@ -69,6 +75,19 @@ bool restoreAttributes(const J &config, bool all) {
       }
       W path = wide(key);
       FileRef f(path);
+      bool missing = f.openError == ERROR_FILE_NOT_FOUND;
+      DWORD parent =
+          missing ? GetFileAttributes(fs::path(path).parent_path().c_str())
+                  : INVALID_FILE_ATTRIBUTES;
+      if (removal::obsolete(missing,
+                            parent != INVALID_FILE_ATTRIBUTES &&
+                                (parent & FILE_ATTRIBUTE_DIRECTORY),
+                            f.valid(), f.identity() == identity)) {
+        p["detachedMarks"][key] = identity;
+        p["marked"].erase(key);
+        changed = true;
+        continue;
+      }
       if (!f.valid() || f.identity() != identity) {
         ok = false;
         continue;
