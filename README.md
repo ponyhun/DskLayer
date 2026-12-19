@@ -1,6 +1,6 @@
 # DskLayer 2.0.0 Beta 6
 
-**禁止商用 · Non-Commercial Use Only**
+**本软件全程使用codex制作 禁止商用 · Non-Commercial Use Only**
 
 [English](README_EN.md) · [构建](BUILD.md) · [恢复](RECOVERY.md) · [验证清单](TESTS.md)
 
