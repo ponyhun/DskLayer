@@ -290,7 +290,7 @@ void command(int id) {
       item(214, L"下移", i + 1 < count);
       AppendMenu(menu, MF_SEPARATOR, 0, nullptr);
       item(218, L"移除桌面", removal::allowed(cfg, keyAt(i)));
-      item(240, L"强制移除并迁移…", removal::allowed(cfg, keyAt(i)));
+      item(240, L"迁移文件…", migration::canMove(cfg, keyAt(i)));
       RECT r;
       GetWindowRect(ctrl(id), &r);
       id =
@@ -302,8 +302,8 @@ void command(int id) {
     }
   }
   if (id == 240 && page == 1 && i >= 0) {
-    if (removal::run(keyAt(i)))
-      show(1);
+    if (migration::run(keyAt(i)))
+      show(1, i);
     return;
   }
   auto n = cfg;

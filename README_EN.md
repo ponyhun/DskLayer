@@ -1,4 +1,4 @@
-# DskLayer 2.0.0 Beta 5
+# DskLayer 2.0.0 Beta 6
 
 **禁止商用 · Non-Commercial Use Only**
 
@@ -12,4 +12,4 @@ Click the plus card to create a desktop. Click its preview to switch or use the 
 
 After a crash, stop all instances. DskLayer.exe /recover attempts to restore the original directory, managed attributes and public shortcuts. Do not delete any directories. See BUILD.md and TESTS.md. The project license is undecided. Review rights before distribution.
 
-The default, current and original desktops cannot be removed. Force removal moves live items to the default desktop. Review the list and restore matched Recycle Bin items or explicitly confirm permanent deletion. Unidentified items stay in the bin. Back up files first. BeforeForce-* contains metadata only. Partial operations do not roll back.
+Use the three-dot menu on a secondary desktop to move selected new or renamed items to the default desktop. Inherited icons and names already on the original or destination desktop are skipped. Folders move as a unit. Migration keeps the preset and leaves the Recycle Bin untouched. Back up important files first. Partial moves do not roll back.
