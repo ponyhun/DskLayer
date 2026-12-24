@@ -1,5 +1,8 @@
 // The core owns settings.json. Queue Shell changes for the next stable arrival.
-// After that, normal core captures retain the new wallpaper and folder flags.
+#include "wallpaper.hpp"
+namespace engine {
+void commit(J next);
+}
 const DWORD layoutMask = FWF_AUTOARRANGE | FWF_SNAPTOGRID;
 struct StaticWall {
   ComPtr<IDesktopWallpaper> api;
@@ -26,7 +29,11 @@ struct StaticWall {
     require(!result["screens"].empty());
     return result;
   }
-  void apply(const J &wall) {
+  void apply(const J &saved) {
+    auto current = capture();
+    auto wall = walls::mapped(saved, current);
+    if (wall == current)
+      return;
     for (auto &[id, file] : wall.at("screens").items())
       if (file != "")
         require(fs::is_regular_file(wide(file)));
@@ -85,6 +92,9 @@ void applyQueued(View &v) {
         next["copyBackup"].contains("nextWall") &&
         next["copyBackup"]["nextWall"].is_null())
       next["copyBackup"]["nextWall"] = before;
+    auto updated = cfg;
+    updated["items"][active]["betaWallpaper"] = p.at("nextWall");
+    engine::commit(updated);
     next.erase("nextWall");
   }
   saveProfile(active, next);
@@ -207,7 +217,9 @@ struct CopyDialog {
         matched = match(v, src, id);
       if (!target.contains("points"))
         leaving(target, snapshot.at("items").at(id));
-      J wall = opt.wallpaper ? StaticWall().capture() : J(nullptr);
+      J wall = opt.wallpaper ? walls::saved(cfg, active) : J(nullptr);
+      if (opt.wallpaper && wall.is_null())
+        wall = StaticWall().capture();
       next = copySettings(src, target, matched, opt, wall,
                           int(v.flags & layoutMask));
       text = L"从「" + title(active) + L"」复制到「" + title(id) + L"」？";

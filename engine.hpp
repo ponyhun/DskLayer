@@ -57,14 +57,18 @@ void redirect(string id) {
   } catch (...) {
   }
 }
-void wallpaper(string id) {
-  auto &d = cfg.at("items").at(id);
-  if (d.contains("betaWallpaper"))
-    try {
-      StaticWall().apply(d.at("betaWallpaper"));
-    } catch (...) {
-      warning(L"静态壁纸未能恢复，请检查图片或显示器。");
-    }
+void wallpaper(string id, bool quiet = false) {
+  try {
+    if (id != active || !stable())
+      return;
+    auto saved = walls::saved(cfg, id);
+    if (!saved.is_null())
+      StaticWall().apply(saved);
+  } catch (...) {
+    if (!quiet)
+      warning(L"未能恢复当前桌面的壁纸。请检查原图路径和显示器连接，已保留原有"
+              L"设置。");
+  }
 }
 bool init(bool recover) {
   journal = root / "beta-switch.json";
@@ -125,7 +129,8 @@ bool init(bool recover) {
     commit(next);
     fs::remove(journal);
     active = orig;
-    wallpaper(orig);
+    if (recover)
+      wallpaper(orig);
     active.clear();
   }
   require(live(orig));
@@ -144,14 +149,8 @@ void change(string id, bool exiting = false) {
     leaving(profile(active), old);
     writeDB();
   }
-  try {
-    old["betaWallpaper"] = StaticWall().capture();
-  } catch (...) {
-  }
   require(restoreAttributes(cfg, true));
-  next["current"] = id;
-  if (!exiting)
-    next["betaLast"] = id;
+  next = walls::departing(move(next), id, exiting);
   save(journal, {{"target", id}, {"source", active}});
   try {
     redirect(id);
@@ -167,6 +166,8 @@ void change(string id, bool exiting = false) {
   active = id;
   fs::remove(journal);
   wallpaper(id);
+  if (!exiting)
+    SetTimer(dlg, 40, 2100, nullptr);
   syncShelf();
   schedule();
 }
@@ -179,6 +180,9 @@ void create(W name) {
   require(fs::create_directory(dir.parent_path()) && fs::create_directory(dir));
   auto next = cfg;
   next["items"][id] = {{"name", utf(name)}, {"path", utf(dir.wstring())}};
+  auto initial = walls::saved(cfg, active);
+  if (!initial.is_null())
+    next["items"][id]["betaWallpaper"] = initial;
   next["order"].push_back(id);
   require(readConfig(settings) == cfg);
   validateModel(next);

@@ -1,4 +1,4 @@
-# DskLayer 2.0.0 Beta 6
+# DskLayer 2.0.0 Beta 7
 
 **禁止商用 · Non-Commercial Use Only**
 
@@ -13,3 +13,5 @@ Click the plus card to create a desktop. Click its preview to switch or use the 
 After a crash, stop all instances. DskLayer.exe /recover attempts to restore the original directory, managed attributes and public shortcuts. Do not delete any directories. See BUILD.md and TESTS.md. The project license is undecided. Review rights before distribution.
 
 Use the three-dot menu on a secondary desktop to move selected new or renamed items to the default desktop. Inherited icons and names already on the original or destination desktop are skipped. Folders move as a unit. Migration keeps the preset and leaves the Recycle Bin untouched. Back up important files first. Partial moves do not roll back.
+
+Use each card's wallpaper picker to save a local image. Switching no longer saves transient Windows personalization changes. Re-select any pictures whose paths were already overwritten by an earlier build. Keep the original image files available.

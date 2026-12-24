@@ -710,6 +710,7 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       pages::hot(wp);
     else if (msg == restart) {
       pages::notify();
+      SetTimer(dlg, 40, 2100, nullptr);
       syncShelf();
       schedule();
     } else if (msg == WM_TIMER) {
@@ -722,6 +723,10 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
           target = cfg.value("betaLast", target);
         if (cfg.at("items").contains(target) && active == cfg.at("original"))
           pages::switchTo(target);
+        SetTimer(dlg, 40, 2100, nullptr);
+      } else if (wp == 40) {
+        if (!profile(active).contains("nextWall"))
+          engine::wallpaper(active);
       } else if (wp == 1) {
         ++attempts;
         if (attempts < 3)
@@ -856,6 +861,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     pages::setup();
     reload();
     require(!active.empty());
+    engine::wallpaper(active, true);
     pages::notify();
     pages::registerKeys();
     SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, nullptr, events,

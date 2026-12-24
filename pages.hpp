@@ -408,8 +408,12 @@ void command(int id) {
       return;
     }
     engine::commit(n);
-    if (id == 217 && k == active)
-      engine::wallpaper(k);
+    if (id == 217) {
+      if (profile(k).erase("nextWall"))
+        writeDB();
+      if (k == active)
+        engine::wallpaper(k);
+    }
     show(1, i);
     return;
   }

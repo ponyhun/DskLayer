@@ -50,11 +50,6 @@ W screenFile(const J &wall) {
 void prepareCards(int start) {
   startCard = start;
   auto &order = cfg.at("order");
-  W fallback;
-  try {
-    fallback = screenFile(StaticWall().capture());
-  } catch (...) {
-  }
   for (int j = 0; j < 4; ++j) {
     int i = start + j;
     auto &c = tiles[j];
@@ -76,10 +71,10 @@ void prepareCards(int start) {
                     cfg.value("default", cfg.at("original").get<string>())))
         c.label += L"   · 默认";
       try {
-        W path = d.contains("betaWallpaper") ? screenFile(d.at("betaWallpaper"))
-                                             : L"";
-        if (path.empty() || c.current && !fallback.empty())
-          path = fallback;
+        auto wall = walls::saved(cfg, key);
+        if (db.contains(key) && db.at(key).contains("nextWall"))
+          wall = db.at(key).at("nextWall");
+        W path = screenFile(wall);
         c.load(path);
       } catch (...) {
       }
